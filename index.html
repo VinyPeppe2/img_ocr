@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Inteligente de Documentos - OCR via Proxy</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        /* CSS INALTERADO (Estilos são os mesmos da versão anterior) */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .tabs {
+            display: flex;
+            background: #f8f9fa;
+            border-bottom: 2px solid #e9ecef;
+            overflow-x: auto;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+            font-size: 16px;
+            font-weight: 600;
+            color: #6c757d;
+            transition: all 0.3s;
+        }
+
+        .tab:hover {
+            background: #e9ecef;
+        }
+
+        .tab.active {
+            background: white;
+            color: #667eea;
+            border-bottom: 3px solid #667eea;
+        }
+
+        .tab-content {
+            display: none;
+            padding: 30px;
+            animation: fadeIn 0.3s;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .upload-area {
+            text-align: center;
+            padding: 60px;
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            cursor: pointer;
+            background: #f0f4ff;
+            transition: all 0.3s;
+            margin-bottom: 20px;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #e3e9ff;
+        }
+
+        .upload-area h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 15px 30px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            border: none;
+            transition: all 0.3s;
+            margin: 5px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background: #e9ecef;
+            border-radius: 15px;
+            overflow: hidden;
+            margin: 20px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            width: 0%;
+            transition: width 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+
+        .extracted-text {
+            width: 100%;
+            min-height: 300px;
+            padding: 20px;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            margin: 20px 0;
+            background: white;
+            white-space: pre-wrap; /* Adicionado para preservar formatação do texto */
+        }
+
+        .field-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+
+        .field-card {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            border: 2px solid #e9ecef;
+        }
+
+        .field-card label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #343a40;
+        }
+
+        .field-card input, .field-card select, .field-card textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .field-card input:focus, .field-card select:focus, .field-card textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .alert {
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .alert-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .alert-info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .alert-warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+
+        .selection-mode {
+            background: #fffbe6;
+            border: 2px solid #ffc107;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+
+        .field-buttons {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .field-btn {
+            padding: 10px;
+            border: 2px solid #667eea;
+            background: white;
+            color: #667eea;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .field-btn:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .preview-area {
+            background: #f8f9fa;
+            padding: 30px;
+            border-radius: 10px;
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+            border: 2px solid #e9ecef;
+            min-height: 400px;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8em;
+            }
+            .tab {
+                padding: 15px 10px;
+                font-size: 14px;
+            }
+            .upload-area {
+                padding: 30px 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📄 Sistema Inteligente de Documentos</h1>
+            <p>OCR via Servidor Proxy Flask (Seguro)</p>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('upload', event)">📤 Upload & OCR</button>
+            <button class="tab" onclick="switchTab('extract', event)">🤖 Extrair Campos</button>
+            <button class="tab" onclick="switchTab('fill', event)">✍️ Preencher</button>
+            <button class="tab" onclick="switchTab('preview', event)">👁️ Preview</button>
+        </div>
+
+        <div id="tab-upload" class="tab-content active">
+            <div class="alert alert-info">
+                <span>ℹ️</span>
+                <span>Faça upload de imagem (JPG, PNG) ou PDF. O OCR para imagens é enviado ao seu **Servidor Proxy Flask** para segurança da chave API.</span>
+            </div>
+
+            <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+                <h3>📸 Arraste ou clique para selecionar arquivo</h3>
+                <p>Formatos: JPG, PNG, PDF</p>
+                <input type="file" id="fileInput" accept="image/*,.pdf" style="display: none;" onchange="handleFileUpload(event)">
+            </div>
+
+            <div class="progress-bar" id="progressBar" style="display: none;">
+                <div class="progress-fill" id="progressFill">0%</div>
+            </div>
+
+            <div id="extractedTextArea" class="hidden">
+                <h3>✅ Texto Extraído:</h3>
+                <textarea id="extractedText" class="extracted-text" readonly></textarea>
+                <button class="btn btn-primary" onclick="switchTab('extract', { target: document.querySelector('.tabs button:nth-child(2)') })">Próximo: Extrair Campos 🤖</button>
+            </div>
+        </div>
+
+        <div id="tab-extract" class="tab-content">
+            <div class="alert alert-warning">
+                <span>⚡</span>
+                <span>Selecione texto e atribua aos campos correspondentes, ou use extração automática.</span>
+            </div>
+
+            <button class="btn btn-primary" onclick="extractFieldsAuto()">🤖 Extração Automática com IA</button>
+            <button class="btn btn-secondary" onclick="toggleSelectionMode()">🖱️ Modo Seleção Manual</button>
+
+            <div id="selectionPanel" class="selection-mode hidden">
+                <p><strong>📌 Texto selecionado:</strong> <code id="selectedText"></code></p>
+                <p>Atribuir ao campo:</p>
+                <div class="field-buttons" id="fieldButtons"></div>
+            </div>
+
+            <div>
+                <h3>📝 Texto Original (Clique para selecionar se o modo seleção estiver ativo):</h3>
+                <textarea id="textForExtraction" class="extracted-text" onmouseup="handleTextSelection()"></textarea>
+            </div>
+
+            <div id="extractedFieldsArea" class="hidden">
+                <h3>✅ Campos Extraídos:</h3>
+                <div class="field-grid" id="extractedFields"></div>
+                <button class="btn btn-primary" onclick="switchTab('fill', { target: document.querySelector('.tabs button:nth-child(3)') })">Próximo: Preencher Formulário ✍️</button>
+            </div>
+        </div>
+
+        <div id="tab-fill" class="tab-content">
+            <div class="alert alert-success">
+                <span>✅</span>
+                <span>Revise e complete os campos extraídos automaticamente.</span>
+            </div>
+
+            <div class="field-grid" id="formFields"></div>
+
+            <button class="btn btn-primary" onclick="generatePreview()">👁️ Gerar Preview</button>
+            <button class="btn btn-secondary" onclick="clearForm()">🗑️ Limpar Formulário</button>
+        </div>
+
+        <div id="tab-preview" class="tab-content">
+            <div class="alert alert-success">
+                <span>✅</span>
+                <span>Documento gerado com sucesso! Revise antes de fazer o download.</span>
+            </div>
+
+            <div class="preview-area" id="previewArea">
+                <em style="color: #6c757d;">O preview do documento aparecerá aqui...</em>
+            </div>
+
+            <button class="btn btn-primary" onclick="downloadDocument()">💾 Download .TXT</button>
+            <button class="btn btn-secondary" onclick="copyToClipboard()">📋 Copiar Texto</button>
+        </div>
+    </div>
+
+    <script>
+        // Configuração PDF.js
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        // 🚨 URL do Servidor Proxy Flask (SEM A CHAVE API)
+        const PROXY_API_URL = 'http://localhost:5000/api/ocr-proxy';
+
+        // Estado global
+        let extractedText = '';
+        let extractedFields = {};
+        let selectionMode = false;
+        let selectedText = '';
+
+        // Campos disponíveis
+        const availableFields = [
+            { id: 'nome', label: 'Nome Completo', icon: '👤' },
+            { id: 'cpf', label: 'CPF', icon: '🆔' },
+            { id: 'rg', label: 'RG', icon: '📇' },
+            { id: 'email', label: 'Email', icon: '📧' },
+            { id: 'telefone', label: 'Telefone', icon: '📱' },
+            { id: 'cargo', label: 'Cargo', icon: '💼' },
+            { id: 'empresa', label: 'Empresa', icon: '🏢' },
+            { id: 'salario', label: 'Salário', icon: '💰' },
+            { id: 'data', label: 'Data', icon: '📅' },
+            { id: 'endereco', label: 'Endereço', icon: '🏠' },
+            { id: 'cep', label: 'CEP', icon: '📮' },
+            { id: 'cidade', label: 'Cidade', icon: '🌆' },
+            { id: 'estado', label: 'Estado', icon: '🗺️' }
+        ];
+
+        // Trocar abas
+        function switchTab(tabName, event) {
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            if (event && event.target) {
+                 event.target.classList.add('active');
+            } else {
+                 const targetButton = document.querySelector(`.tabs button[onclick*="'${tabName}'"]`);
+                 if (targetButton) {
+                     targetButton.classList.add('active');
+                 }
+            }
+           
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+
+            if (tabName === 'extract') {
+                document.getElementById('textForExtraction').value = extractedText;
+                renderFieldButtons();
+            } else if (tabName === 'fill') {
+                renderFormFields();
+            }
+        }
+
+        // Upload e processamento de arquivo
+        async function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const fileType = file.type.toLowerCase();
+            const fileName = file.name.toLowerCase();
+
+            // Mostrar barra de progresso
+            document.getElementById('progressBar').style.display = 'block';
+            updateProgress(10, 'Preparando arquivo...');
+
+            try {
+                // PDF - Extração direta
+                if (fileType === 'application/pdf' || fileName.endsWith('.pdf')) {
+                    await extractTextFromPDF(file);
+                }
+                // Imagem - OCR via Servidor Proxy Flask
+                else if (fileType.startsWith('image/')) {
+                    await processImageWithProxy(file);
+                }
+                else {
+                    alert('Formato não suportado. Use JPG, PNG ou PDF.');
+                    document.getElementById('progressBar').style.display = 'none';
+                }
+            } catch (error) {
+                alert('Erro ao processar arquivo: ' + error.message + '\n\nCertifique-se de que o servidor Flask está rodando (python app.py).');
+                updateProgress(0, '');
+                document.getElementById('progressBar').style.display = 'none';
+            }
+        }
+
+        // Extração de texto de PDF
+        async function extractTextFromPDF(file) {
+            updateProgress(20, 'Lendo PDF...');
+            
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            
+            let fullText = '';
+            const numPages = pdf.numPages;
+            
+            for (let i = 1; i <= numPages; i++) {
+                updateProgress(20 + (i / numPages) * 70, `Processando página ${i}/${numPages}...`);
+                const page = await pdf.getPage(i);
+                const textContent = await page.getTextContent();
+                // Usa um separador mais limpo para garantir que o texto não fique aglutinado
+                const pageText = textContent.items.map(item => item.str).join(' ').replace(/\s+/g, ' '); 
+                fullText += pageText + '\n\n';
+            }
+            
+            displayExtractedText(fullText);
+        }
+
+        // OCR com Servidor Proxy Flask (Nova função de comunicação)
+        async function processImageWithProxy(file) {
+            updateProgress(30, 'Enviando para Servidor Proxy Flask...');
+            
+            const formData = new FormData();
+            formData.append('file', file, file.name); 
+            // 🚨 A CHAVE API NÃO ESTÁ AQUI. ELA ESTÁ SEGURA NO ARQUIVO .env DO SEU SERVIDOR.
+            
+            try {
+                // O front envia a imagem para o seu servidor Flask
+                const response = await fetch(PROXY_API_URL, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                updateProgress(70, 'Processando resultado do OCR.space...');
+                
+                if (!response.ok) {
+                     const errorBody = await response.json().catch(() => ({ error: 'Resposta não JSON' }));
+                     throw new Error(`Erro do Servidor Proxy: ${response.status} - ${errorBody.error || 'Verifique o terminal do Flask.'}`);
+                }
+                
+                const result = await response.json();
+                
+                if (result.IsErroredOnProcessing || result.OCRExitCode !== 1) {
+                    const errorMsg = result.ErrorMessage || 'Erro no OCR. Verifique se a chave API está correta ou se a quota foi excedida.';
+                    throw new Error(errorMsg);
+                }
+                
+                const text = result.ParsedResults[0].ParsedText;
+                displayExtractedText(text);
+                
+            } catch (error) {
+                // O bloco catch tratará erros de rede e erros retornados pelo Flask
+                throw new Error('Erro na comunicação: ' + error.message);
+            }
+        }
+
+        // Exibir texto extraído
+        function displayExtractedText(text) {
+            updateProgress(100, 'Concluído!');
+            
+            extractedText = text;
+            document.getElementById('extractedText').value = text;
+            document.getElementById('extractedTextArea').classList.remove('hidden');
+            
+            // Tenta extrair campos automaticamente após obter o texto
+            extractFieldsAuto(text);
+            
+            setTimeout(() => {
+                document.getElementById('progressBar').style.display = 'none';
+            }, 1000);
+        }
+
+        // Atualizar barra de progresso
+        function updateProgress(percent, message) {
+            const fill = document.getElementById('progressFill');
+            fill.style.width = percent + '%';
+            fill.textContent = message || percent + '%';
+        }
+
+        // Extração automática de campos com IA (regex avançados) - Lógica inalterada
+        function extractFieldsAuto(textToProcess) {
+            const text = textToProcess || document.getElementById('textForExtraction').value || extractedText;
+            
+            if (!text) {
+                // Não exibe alerta, pois pode ser uma chamada interna
+                return;
+            }
+
+            // Padrões de extração (Lógica de IA via Regex - A mesma lógica do TSX)
+            const patterns = {
+                nome: /(?:nome completo[:\s]+|sr\.|sra\.\s+|nome[:\s]+)([A-ZÀÁÂÃÇÉÊÍÓÔÕÚ][a-zàáâãçéêíóôõú]+(?:\s+[A-ZÀÁÂÃÇÉÊÍÓÔÕÚ][a-zàáâãçéêíóôõú]+)+)/i,
+                cpf: /(\d{3}\.?\d{3}\.?\d{3}-?\d{2})/,
+                rg: /(?:rg[:\s]+)?(\d{1,2}\.?\d{3}\.?\d{3}-?[\dxX])/i,
+                email: /([a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/,
+                telefone: /(?:\+55\s?)?(?:\(?\d{2}\)?\s?)?9?\d{4}-?\d{4}/,
+                cargo: /(?:cargo[:\s]+|função[:\s]+)([a-zàáâãçéêíóôõú\s]+?)(?:\s+na|\s+em|,|\n)/i,
+                empresa: /(?:empresa[:\s]+|na\s+)([A-ZÀÁÂÃÇÉÊÍÓÔÕÚ][a-zA-Z0-9\s&]+?)(?:\s+por|,|\n)/i,
+                salario: /(?:R\$|salário[:\s]+)?R?\$?\s?(\d{1,3}(?:\.\d{3})*(?:,\d{2})?)/i,
+                data: /(\d{2}[/-]\d{2}[/-]\d{4})/,
+                endereco: /(?:endereço[:\s]+|rua\s+)([^,\n]+)/i,
+                cep: /(\d{5}-?\d{3})/,
+                cidade: /(?:cidade[:\s]+|município[:\s]+)([A-ZÀÁÂÃÇÉÊÍÓÔÕÚ][a-zàáâãçéêíóôõú\s]+)/i,
+                estado: /(?:estado[:\s]+|uf[:\s]+)([A-Z]{2})/i
+            };
+
+            const newExtractedFields = {};
+
+            for (const [field, pattern] of Object.entries(patterns)) {
+                const match = text.match(pattern);
+                if (match) {
+                    let value = match[1].trim();
+                    
+                    if (field === 'salario') {
+                        value = value.replace(/\./g, '').replace(',', '.');
+                    }
+                    
+                    newExtractedFields[field] = value;
+                }
+            }
+            
+            extractedFields = newExtractedFields;
+
+            displayExtractedFields();
+            
+            // Exibir notificação de campos extraídos
+            if (Object.keys(extractedFields).length > 0) {
+                 const extractedCount = Object.keys(extractedFields).length;
+                 alert(`🤖 Extração automática concluída! ${extractedCount} campos encontrados.`);
+            }
+        }
+
+        // Exibir campos extraídos
+        function displayExtractedFields() {
+            const container = document.getElementById('extractedFields');
+            container.innerHTML = '';
+
+            for (const [field, value] of Object.entries(extractedFields)) {
+                const fieldInfo = availableFields.find(f => f.id === field);
+                if (!fieldInfo) continue;
+
+                const card = document.createElement('div');
+                card.className = 'field-card';
+                card.innerHTML = `
+                    <label>${fieldInfo.icon} ${fieldInfo.label}</label>
+                    <input type="text" value="${value}" readonly>
+                `;
+                container.appendChild(card);
+            }
+
+            document.getElementById('extractedFieldsArea').classList.remove('hidden');
+            renderFormFields();
+        }
+
+        // Renderizar campos no formulário
+        function renderFormFields() {
+            const container = document.getElementById('formFields');
+            container.innerHTML = '';
+
+            availableFields.forEach(field => {
+                const card = document.createElement('div');
+                card.className = 'field-card';
+                
+                const value = extractedFields[field.id] || '';
+                
+                card.innerHTML = `
+                    <label>${field.icon} ${field.label}</label>
+                    <input type="text" id="field-${field.id}" value="${value}" placeholder="Digite ${field.label.toLowerCase()}">
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // Modo de seleção manual
+        function toggleSelectionMode() {
+            selectionMode = !selectionMode;
+            
+            if (selectionMode) {
+                document.getElementById('selectionPanel').classList.remove('hidden');
+                renderFieldButtons();
+                alert('Modo seleção ativado! Selecione texto e escolha o campo.');
+            } else {
+                document.getElementById('selectionPanel').classList.add('hidden');
+            }
+        }
+
+        // Renderizar botões de campos
+        function renderFieldButtons() {
+            const container = document.getElementById('fieldButtons');
+            container.innerHTML = '';
+
+            availableFields.forEach(field => {
+                const btn = document.createElement('button');
+                btn.className = 'field-btn';
+                btn.textContent = `${field.icon} ${field.label}`;
+                btn.onclick = () => assignFieldToSelection(field.id);
+                container.appendChild(btn);
+            });
+        }
+
+        // Capturar seleção de texto
+        function handleTextSelection() {
+            if (!selectionMode) return;
+
+            const selection = window.getSelection();
+            const text = selection.toString().trim();
+            
+            if (text) {
+                selectedText = text;
+                document.getElementById('selectedText').textContent = text;
+            }
+        }
+
+        // Atribuir texto selecionado a campo
+        function assignFieldToSelection(fieldId) {
+            if (!selectedText) {
+                alert('Selecione um texto primeiro.');
+                return;
+            }
+
+            extractedFields[fieldId] = selectedText;
+            displayExtractedFields();
+            
+            selectedText = '';
+            document.getElementById('selectedText').textContent = '';
+        }
+
+        // Gerar preview (lógica para pegar dados do formulário)
+        function generatePreview() {
+            let preview = 'DOCUMENTO GERADO\n\n';
+            preview += '=' .repeat(50) + '\n\n';
+
+            // Coleta os dados atuais do formulário
+            const currentFormData = {};
+            availableFields.forEach(field => {
+                const inputElement = document.getElementById(`field-${field.id}`);
+                if (inputElement && inputElement.value) {
+                    currentFormData[field.id] = inputElement.value;
+                    preview += `${field.label}: ${inputElement.value}\n`;
+                }
+            });
+            
+            // Atualiza o estado global com os dados finais do formulário
+            extractedFields = currentFormData;
+
+            preview += '\n' + '='.repeat(50);
+            preview += '\nGerado em: ' + new Date().toLocaleString('pt-BR');
+
+            document.getElementById('previewArea').textContent = preview;
+            switchTab('preview');
+        }
+
+        // Download documento
+        function downloadDocument() {
+            const text = document.getElementById('previewArea').textContent;
+            const blob = new Blob([text], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'documento_' + Date.now() + '.txt';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // Copiar para clipboard
+        function copyToClipboard() {
+            const text = document.getElementById('previewArea').textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                alert('✅ Texto copiado para a área de transferência!');
+            });
+        }
+
+        // Limpar formulário
+        function clearForm() {
+            if (confirm('Deseja limpar todos os campos?')) {
+                extractedFields = {};
+                renderFormFields();
+            }
+        }
+
+        // Inicializar
+        window.onload = function() {
+            // Garante que o worker do PDF.js esteja carregado
+            if (typeof pdfjsLib !== 'undefined') {
+                pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+            }
+        };
+    </script>
+</body>
+</html>
